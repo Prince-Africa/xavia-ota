@@ -1,3 +1,4 @@
+import { withProject } from '../../apiUtils/helpers/ProjectScope';
 import { NextApiRequest, NextApiResponse } from 'next';
 
 import { DatabaseFactory } from '../../apiUtils/database/DatabaseFactory';
@@ -21,7 +22,7 @@ async function archiveExists(path: string): Promise<boolean> {
   return files.some((file) => file.name === path.slice(slash + 1));
 }
 
-export default async function rollbackHandler(req: NextApiRequest, res: NextApiResponse) {
+async function rollbackHandler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET' && req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
@@ -134,3 +135,5 @@ export default async function rollbackHandler(req: NextApiRequest, res: NextApiR
     res.status(500).json({ error: 'Rollback failed' });
   }
 }
+
+export default withProject(rollbackHandler);

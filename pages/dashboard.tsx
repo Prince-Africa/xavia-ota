@@ -1,3 +1,5 @@
+import { useProject } from '../components/useProject';
+import { projectUrl } from '../lib/projects';
 import {
   Box,
   Button,
@@ -40,6 +42,7 @@ const pulse = keyframes`
 `;
 
 export default function Dashboard() {
+  const project = useProject();
   const [uniqueInstallations, setUniqueInstallations] = useState(0);
   const [iosInstallations, setIosInstallations] = useState(0);
   const [androidInstallations, setAndroidInstallations] = useState(0);
@@ -52,9 +55,9 @@ export default function Dashboard() {
     setIsLoading(true);
     try {
       const [response, monthlyResponse, releasesResponse] = await Promise.all([
-        fetch('/api/tracking/summary'),
-        fetch('/api/tracking/monthly'),
-        fetch('/api/releases'),
+        fetch(projectUrl('/api/tracking/summary', project)),
+        fetch(projectUrl('/api/tracking/monthly', project)),
+        fetch(projectUrl('/api/releases', project)),
       ]);
       if (!response.ok || !monthlyResponse.ok || !releasesResponse.ok) {
         throw new Error('Failed to fetch dashboard data');
@@ -202,7 +205,7 @@ export default function Dashboard() {
                     </Flex>
                     <Button
                       as={NextLink}
-                      href="/releases"
+                      href={projectUrl('/releases', project)}
                       variant="ghost"
                       colorScheme="gray"
                       size="sm"
@@ -245,7 +248,10 @@ export default function Dashboard() {
                         <Td>
                           <Link
                             as={NextLink}
-                            href={`/releases/${encodeURIComponent(release.runtimeVersion)}`}
+                            href={projectUrl(
+                              `/releases/${encodeURIComponent(release.runtimeVersion)}`,
+                              project
+                            )}
                             fontFamily="mono">
                             {release.runtimeVersion}
                           </Link>

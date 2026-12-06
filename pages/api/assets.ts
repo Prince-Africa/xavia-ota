@@ -1,3 +1,4 @@
+import { withProject } from '../../apiUtils/helpers/ProjectScope';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { pipeline } from 'stream/promises';
 
@@ -24,7 +25,7 @@ function acceptsGzip(header: string | string[] | undefined): boolean {
   });
 }
 
-export default async function assetsEndpoint(req: NextApiRequest, res: NextApiResponse) {
+async function assetsEndpoint(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed.' });
     return;
@@ -149,3 +150,5 @@ export default async function assetsEndpoint(req: NextApiRequest, res: NextApiRe
     res.json({ error });
   }
 }
+
+export default withProject(assetsEndpoint);

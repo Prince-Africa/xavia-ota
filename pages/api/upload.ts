@@ -1,3 +1,5 @@
+import { archivesRoot } from '../../apiUtils/helpers/ProjectContext';
+import { withProject } from '../../apiUtils/helpers/ProjectScope';
 import formidable from 'formidable';
 import fs from 'fs';
 import { NextApiRequest, NextApiResponse } from 'next';
@@ -19,7 +21,7 @@ export const config = {
   },
 };
 
-export default async function uploadHandler(req: NextApiRequest, res: NextApiResponse) {
+async function uploadHandler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
@@ -46,6 +48,14 @@ export default async function uploadHandler(req: NextApiRequest, res: NextApiRes
       return;
     }
 
+    if (
+      runtimeVersion === '.' ||
+      runtimeVersion === '..' ||
+      /[/\\\x00-\x1f]/.test(runtimeVersion)
+    ) {
+      return res.status(400).json({ error: 'Invalid runtime version' });
+    }
+
     if (!repositoryUrl) {
       res.status(400).json({ error: 'Missing or invalid repository URL' });
       return;
@@ -63,7 +73,7 @@ export default async function uploadHandler(req: NextApiRequest, res: NextApiRes
     if (!release) {
       try {
         release = await database.createRelease({
-          path: `updates/${runtimeVersion}/${randomUUID()}.zip`,
+          path: `${archivesRoot()}/${runtimeVersion}/${randomUUID()}.zip`,
           runtimeVersion,
           timestamp: new Date().toISOString(),
           commitHash,
@@ -118,3 +128,5 @@ export default async function uploadHandler(req: NextApiRequest, res: NextApiRes
     res.status(500).json({ error: 'Upload failed' });
   }
 }
+
+export default withProject(uploadHandler);

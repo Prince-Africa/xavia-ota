@@ -1,8 +1,9 @@
+import { withProject } from '../../../apiUtils/helpers/ProjectScope';
 import { NextApiRequest, NextApiResponse } from 'next';
 
 import { DatabaseFactory } from '../../../apiUtils/database/DatabaseFactory';
 
-export default async function trackingSummaryHandler(req: NextApiRequest, res: NextApiResponse) {
+async function trackingSummaryHandler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
@@ -17,3 +18,5 @@ export default async function trackingSummaryHandler(req: NextApiRequest, res: N
     res.status(500).json({ error: 'Failed to fetch tracking summary' });
   }
 }
+
+export default withProject(trackingSummaryHandler);

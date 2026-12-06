@@ -1,3 +1,6 @@
+import { currentProject } from '../../apiUtils/helpers/ProjectContext';
+import { projectUrl } from '../../lib/projects';
+import { withProject } from '../../apiUtils/helpers/ProjectScope';
 import FormData from 'form-data';
 import { randomUUID } from 'crypto';
 
@@ -84,7 +87,7 @@ async function countManifestRequest(releaseId: string, platform: string) {
   }
 }
 
-export default async function manifestEndpoint(req: NextApiRequest, res: NextApiResponse) {
+async function manifestEndpoint(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
     res.statusCode = 405;
     res.json({ error: 'Expected GET.' });
@@ -216,11 +219,14 @@ function toManifestAsset(
     key: asset.key,
     fileExtension: asset.fileExtension,
     contentType: asset.contentType,
-    url: `${process.env.HOST}/api/assets?asset=${encodeURIComponent(
-      asset.path
-    )}&runtimeVersion=${encodeURIComponent(runtimeVersion)}&updateId=${encodeURIComponent(
-      updateId
-    )}&platform=${platform}`,
+    url:
+      process.env.HOST +
+      projectUrl(
+        `/api/assets?asset=${encodeURIComponent(asset.path)}&runtimeVersion=${encodeURIComponent(
+          runtimeVersion
+        )}&updateId=${encodeURIComponent(updateId)}&platform=${platform}`,
+        currentProject()
+      ),
   };
 }
 
@@ -432,3 +438,5 @@ async function putNoUpdateAvailableInResponseAsync(
   res.write(form.getBuffer());
   res.end();
 }
+
+export default withProject(manifestEndpoint);
