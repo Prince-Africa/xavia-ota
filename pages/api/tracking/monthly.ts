@@ -1,10 +1,11 @@
+import { withProject } from '../../../apiUtils/helpers/ProjectScope';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { DatabaseFactory } from '../../../apiUtils/database/DatabaseFactory';
 import { getLogger } from '../../../apiUtils/logger';
 
 const logger = getLogger('monthlyTracking');
 
-export default async function monthlyTracking(req: NextApiRequest, res: NextApiResponse) {
+async function monthlyTracking(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Expected GET.' });
     return;
@@ -17,3 +18,5 @@ export default async function monthlyTracking(req: NextApiRequest, res: NextApiR
     res.status(500).json({ error: 'Failed to fetch monthly installation metrics' });
   }
 }
+
+export default withProject(monthlyTracking);

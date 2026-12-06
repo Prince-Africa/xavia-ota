@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Check if the correct number of arguments are provided
-if [ "$#" -ne 3 ]; then
-  echo "Usage: $0 <runtimeVersion> <xavia-ota-url> <upload-key>"
+if [ "$#" -lt 3 ] || [ "$#" -gt 4 ]; then
+  echo "Usage: $0 <runtimeVersion> <xavia-ota-url> <upload-key> [project-slug]"
   exit 1
 fi
 
@@ -21,6 +21,16 @@ repositoryUrl=$(printf '%s' "$repositoryUrl" | sed -E 's#://[^/@]+@#://#')
 runtimeVersion=$1
 serverHost=$2
 uploadKey=$3
+project=${4:-item7-mobile}
+if [[ ! "$project" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || (( ${#project} > 48 )); then
+  echo "Invalid project slug" >&2
+  exit 1
+fi
+uploadUrl="$serverHost/api/upload"
+if [[ "$project" != "item7-mobile" ]]; then
+  uploadUrl="$serverHost/api/p/$project/upload"
+fi
+echo "Project: $project"
 
 # Generate a timestamp for the output folder
 timestamp=$(date -u +%Y%m%d%H%M%S)
@@ -57,11 +67,11 @@ zip -q -r "${timestamp}.zip" .
 
 
 # Upload the zip file to the server
-curl --fail-with-body --show-error -X POST "$serverHost/api/upload" -F "file=@${timestamp}.zip" -F "runtimeVersion=$runtimeVersion" -F "commitHash=$commitHash" -F "commitMessage=$commitMessage" -F "repositoryUrl=$repositoryUrl" -F "uploadKey=$uploadKey"
+curl --fail-with-body --show-error -X POST "$uploadUrl" -F "file=@${timestamp}.zip" -F "runtimeVersion=$runtimeVersion" -F "commitHash=$commitHash" -F "commitMessage=$commitMessage" -F "repositoryUrl=$repositoryUrl" -F "uploadKey=$uploadKey"
 
 echo ""
 
-echo "Uploaded to $serverHost/api/upload"
+echo "Uploaded to $uploadUrl"
 cd "$repoDir"
 
 # Remove the output folder and zip file

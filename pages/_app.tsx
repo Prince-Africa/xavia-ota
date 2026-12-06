@@ -3,14 +3,14 @@ import Head from 'next/head';
 import Providers from './ChakraProvider';
 import '../styles/globals.css';
 
-function MyApp({ Component, pageProps }: AppProps) {
+function MyApp({ Component, pageProps, router }: AppProps) {
   return (
     <>
       <Head>
         <title>OTA updates · item7go</title>
       </Head>
       <Providers>
-        <Component {...pageProps} />
+        <Component key={router.asPath} {...pageProps} />
       </Providers>
     </>
   );

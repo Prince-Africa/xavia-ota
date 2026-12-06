@@ -1,3 +1,6 @@
+import ProjectSelector from './ProjectSelector';
+import { projectUrl } from '../lib/projects';
+import { useProject } from './useProject';
 import { Box, Button, Flex, Stack, Text } from '@chakra-ui/react';
 import NextLink from 'next/link';
 import { useRouter } from 'next/router';
@@ -11,6 +14,7 @@ const navItems = [
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const project = useProject();
 
   const handleLogout = () => {
     localStorage.removeItem('isAuthenticated');
@@ -21,6 +25,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <Flex direction={{ base: 'column', md: 'row' }} minH="100vh" bg="background">
       <Flex
         as="aside"
+        wrap={{ base: 'wrap', md: 'nowrap' }}
         direction={{ base: 'row', md: 'column' }}
         align={{ base: 'center', md: 'stretch' }}
         gap={{ base: 3, md: 8 }}
@@ -33,7 +38,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         py={{ base: 3, md: 6 }}
         borderRight={{ md: '1px solid #26262A' }}
         borderBottom={{ base: '1px solid #26262A', md: 'none' }}>
-        <Flex as={NextLink} href="/dashboard" align="center" gap={3} px={{ md: 2 }}>
+        <Flex
+          as={NextLink}
+          href={projectUrl('/dashboard', project)}
+          align="center"
+          gap={3}
+          px={{ md: 2 }}>
           <Image src="/go_logo.svg" width={50} height={32} alt="GO" priority />
           <Text
             display={{ base: 'none', sm: 'block' }}
@@ -49,6 +59,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </Text>
         </Flex>
 
+        <ProjectSelector />
         <Stack
           as="nav"
           direction={{ base: 'row', md: 'column' }}
@@ -60,7 +71,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <Flex
                 key={item.path}
                 as={NextLink}
-                href={item.path}
+                href={projectUrl(item.path, project)}
+                aria-label={item.name}
                 aria-current={isActive ? 'page' : undefined}
                 align="center"
                 gap={3}
@@ -107,6 +119,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           iconSpacing={3}
           px={3}
           _hover={{ bg: 'rgba(255,255,255,.04)', color: '#FF8B8F' }}
+          aria-label="Log out"
           onClick={handleLogout}>
           <Text display={{ base: 'none', md: 'block' }}>Log out</Text>
         </Button>

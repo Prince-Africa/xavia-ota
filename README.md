@@ -289,3 +289,22 @@ Yes! We're using it in production for our own apps. The server implements the co
 
 ## License
 This project is licensed under the MIT License. See the [LICENSE](./LICENSE) file for details.
+
+### Dashboard projects
+
+Sign in, select **Project → New project**, and enter a name and slug. The dashboard
+opens the new project's releases after PostgreSQL saves it. The slug identifies the
+app in URLs. Legacy URLs, APKs, and three-argument publish scripts still select Item7 Mobile.
+
+For another app, configure its native update URL as
+`https://<ota-host>/api/p/<project-slug>/manifest`. Pass the same slug as the fourth
+argument of `scripts/build-and-publish-app-release.sh`. A project can reuse another
+app's runtime version. The current server-wide admin, signing, and upload credentials
+still apply to all projects.
+
+Apply the normal database migrations and roll out the server before onboarding another
+app. The projects migration adds a registry and seeds Item7 Mobile. Each additional
+project gets its own PostgreSQL schema and archive prefix. Existing Item7 tables,
+archive keys, and update IDs stay in place. The application database role needs
+permission to create schemas to provision a new project. Future release-table migrations
+must cover provisioned project schemas and the schema files used to initialize new ones.

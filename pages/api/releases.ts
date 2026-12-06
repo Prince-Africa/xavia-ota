@@ -1,9 +1,11 @@
+import { archivesRoot } from '../../apiUtils/helpers/ProjectContext';
+import { withProject } from '../../apiUtils/helpers/ProjectScope';
 import { NextApiRequest, NextApiResponse } from 'next';
 
 import { DatabaseFactory } from '../../apiUtils/database/DatabaseFactory';
 import { StorageFactory } from '../../apiUtils/storage/StorageFactory';
 
-export default async function releasesHandler(req: NextApiRequest, res: NextApiResponse) {
+async function releasesHandler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
@@ -11,12 +13,12 @@ export default async function releasesHandler(req: NextApiRequest, res: NextApiR
 
   try {
     const storage = StorageFactory.getStorage();
-    const directories = await storage.listDirectories('updates/');
+    const directories = await storage.listDirectories(`${archivesRoot()}/`);
 
     const records = await DatabaseFactory.getDatabase().listReleases();
     const filesByPath = new Map<string, { metadata: { size: number }; created_at: string }>();
     for (const directory of directories) {
-      const folderPath = `updates/${directory}`;
+      const folderPath = `${archivesRoot()}/${directory}`;
       const files = await storage.listFiles(folderPath);
       for (const file of files) {
         filesByPath.set(`${folderPath}/${file.name}`, file);
@@ -45,3 +47,5 @@ export default async function releasesHandler(req: NextApiRequest, res: NextApiR
     res.status(500).json({ error: 'Failed to fetch releases' });
   }
 }
+
+export default withProject(releasesHandler);

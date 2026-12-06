@@ -1,3 +1,5 @@
+import { useProject } from '../../components/useProject';
+import { projectUrl } from '../../lib/projects';
 import {
   Box,
   Button,
@@ -37,6 +39,7 @@ interface RuntimeSummary {
 const PAGE_SIZE = 20;
 
 export default function ReleasesPage() {
+  const project = useProject();
   const [runtimes, setRuntimes] = useState<RuntimeSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -51,7 +54,9 @@ export default function ReleasesPage() {
       async () => {
         try {
           const query = new URLSearchParams({ search, page: String(page) });
-          const response = await fetch(`/api/runtimes?${query}`, { signal: controller.signal });
+          const response = await fetch(projectUrl(`/api/runtimes?${query}`, project), {
+            signal: controller.signal,
+          });
           if (!response.ok) throw new Error('Failed to fetch runtimes');
           const data = await response.json();
           setRuntimes(data.runtimes);
@@ -69,7 +74,7 @@ export default function ReleasesPage() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [search, page, refreshKey]);
+  }, [search, page, refreshKey, project]);
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -151,7 +156,10 @@ export default function ReleasesPage() {
                       <Td>
                         <Link
                           as={NextLink}
-                          href={`/releases/${encodeURIComponent(runtime.version)}`}
+                          href={projectUrl(
+                            `/releases/${encodeURIComponent(runtime.version)}`,
+                            project
+                          )}
                           fontFamily="mono"
                           fontWeight={600}>
                           {runtime.version}
@@ -178,7 +186,10 @@ export default function ReleasesPage() {
                       <Td textAlign="right">
                         <Link
                           as={NextLink}
-                          href={`/releases/${encodeURIComponent(runtime.version)}`}
+                          href={projectUrl(
+                            `/releases/${encodeURIComponent(runtime.version)}`,
+                            project
+                          )}
                           color="muted"
                           display="inline-flex"
                           alignItems="center"

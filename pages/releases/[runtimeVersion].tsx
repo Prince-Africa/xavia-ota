@@ -1,3 +1,5 @@
+import { useProject } from '../../components/useProject';
+import { projectUrl } from '../../lib/projects';
 import {
   Box,
   Table,
@@ -79,6 +81,7 @@ type HistoryEvent =
 const historyDate = (value: string) => formatWatTimestamp(value, 'D MMM, HH:mm');
 
 export default function RuntimeReleasesPage() {
+  const project = useProject();
   const router = useRouter();
   const runtimeVersion =
     typeof router.query.runtimeVersion === 'string' ? router.query.runtimeVersion : '';
@@ -101,8 +104,8 @@ export default function RuntimeReleasesPage() {
     setLoading(true);
     try {
       const [releasesResponse, metricsResponse] = await Promise.all([
-        fetch('/api/releases'),
-        fetch(`/api/runtimes/${encodeURIComponent(runtimeVersion)}`),
+        fetch(projectUrl('/api/releases', project)),
+        fetch(projectUrl(`/api/runtimes/${encodeURIComponent(runtimeVersion)}`, project)),
       ]);
       if (!releasesResponse.ok || !metricsResponse.ok) {
         throw new Error('Failed to fetch runtime releases');
@@ -121,7 +124,7 @@ export default function RuntimeReleasesPage() {
     } finally {
       setLoading(false);
     }
-  }, [runtimeVersion]);
+  }, [runtimeVersion, project]);
 
   useEffect(() => {
     fetchReleases();
@@ -137,7 +140,9 @@ export default function RuntimeReleasesPage() {
 
     setReleaseMetrics((current) => ({ ...current, [releaseId]: { loading: true } }));
     try {
-      const response = await fetch(`/api/releases/${encodeURIComponent(releaseId)}/metrics`);
+      const response = await fetch(
+        projectUrl(`/api/releases/${encodeURIComponent(releaseId)}/metrics`, project)
+      );
       if (!response.ok) throw new Error('Failed to fetch release metrics');
       const data = await response.json();
       setReleaseMetrics((current) => ({ ...current, [releaseId]: { rows: data.metrics } }));
@@ -150,7 +155,7 @@ export default function RuntimeReleasesPage() {
     if (!selectedRelease || !rollbackPreview || rollbackPreview.blockedReason) return;
     setIsRollingBack(true);
     try {
-      const response = await fetch('/api/rollback', {
+      const response = await fetch(projectUrl('/api/rollback', project), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -189,7 +194,7 @@ export default function RuntimeReleasesPage() {
         path: release.path,
         runtimeVersion: release.runtimeVersion,
       });
-      const response = await fetch(`/api/rollback?${query}`);
+      const response = await fetch(projectUrl(`/api/rollback?${query}`, project));
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not check rollback');
       setRollbackPreview(result);
@@ -272,7 +277,7 @@ export default function RuntimeReleasesPage() {
     <ProtectedRoute>
       <Layout>
         <PageHeader
-          title={`Runtime ${runtimeVersion}`}
+          title={`${project} · Runtime ${runtimeVersion}`}
           actions={
             <IconButton
               aria-label="Refresh releases"
@@ -287,7 +292,7 @@ export default function RuntimeReleasesPage() {
 
         <Link
           as={NextLink}
-          href="/releases"
+          href={projectUrl('/releases', project)}
           display="inline-flex"
           alignItems="center"
           gap={2}
@@ -718,7 +723,7 @@ export default function RuntimeReleasesPage() {
           <AlertDialogOverlay>
             <AlertDialogContent mx={4}>
               <AlertDialogHeader fontSize="lg" fontWeight={600}>
-                Roll back to this release?
+                Roll back {project} to this release?
               </AlertDialogHeader>
 
               <AlertDialogBody>
