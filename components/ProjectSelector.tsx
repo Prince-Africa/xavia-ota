@@ -9,12 +9,13 @@ import {
   ModalContent,
   ModalHeader,
   ModalOverlay,
-  Select,
   Stack,
   Text,
 } from '@chakra-ui/react';
 import { useRouter } from 'next/router';
 import { FormEvent, useEffect, useState } from 'react';
+import { FiPlus } from 'react-icons/fi';
+import Dropdown, { DropdownOption } from './Dropdown';
 import { DEFAULT_PROJECT, Project, projectUrl } from '../lib/projects';
 import { useProject } from './useProject';
 
@@ -47,6 +48,21 @@ export default function ProjectSelector() {
     return () => controller.abort();
   }, []);
 
+  const options: DropdownOption[] = projects.map((p) => ({ value: p.slug, label: p.name }));
+  if (!projects.some((p) => p.slug === selected))
+    options.unshift({
+      value: selected,
+      label: selected === DEFAULT_PROJECT ? 'Item7 Mobile' : selected,
+    });
+
+  function openCreate() {
+    setName('');
+    setSlug('');
+    setEditedSlug(false);
+    setError('');
+    setOpen(true);
+  }
+
   async function create(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
@@ -74,33 +90,18 @@ export default function ProjectSelector() {
       <FormLabel fontSize="xs" color="muted" mb={1}>
         Project
       </FormLabel>
-      <Select
-        size="sm"
+      <Dropdown
+        aria-label="Project"
         value={selected}
-        onChange={(e) => {
-          if (e.target.value === '__create__') {
-            setName('');
-            setSlug('');
-            setEditedSlug(false);
-            setError('');
-            setOpen(true);
-          } else {
-            const page = router.pathname === '/dashboard' ? '/dashboard' : '/releases';
-            router.push(projectUrl(page, e.target.value));
-          }
-        }}>
-        {!projects.some((p) => p.slug === selected) && (
-          <option value={selected}>
-            {selected === DEFAULT_PROJECT ? 'Item7 Mobile' : selected}
-          </option>
-        )}
-        {projects.map((p) => (
-          <option key={p.slug} value={p.slug}>
-            {p.name}
-          </option>
-        ))}
-        {projects.length > 0 && <option value="__create__">New project…</option>}
-      </Select>
+        options={options}
+        onChange={(slug) => {
+          const page = router.pathname === '/dashboard' ? '/dashboard' : '/releases';
+          router.push(projectUrl(page, slug));
+        }}
+        actions={
+          projects.length > 0 ? [{ label: 'New project…', icon: FiPlus, onSelect: openCreate }] : []
+        }
+      />
       {loadError && (
         <Text role="alert" fontSize="xs" color="warning.text">
           {loadError}
