@@ -161,6 +161,32 @@ const theme = extendTheme({
         dialog: { bg: 'tray', border: '1px solid', borderColor: 'line', borderRadius: '14px' },
       },
     },
+    Menu: {
+      baseStyle: {
+        list: {
+          bg: 'tray',
+          border: '1px solid',
+          borderColor: 'line',
+          borderRadius: '10px',
+          boxShadow: '0 12px 32px rgba(0,0,0,.5)',
+          p: 1,
+          minW: '200px',
+          zIndex: 'dropdown',
+        },
+        item: {
+          bg: 'transparent',
+          borderRadius: '6px',
+          px: 2,
+          h: '34px',
+          fontSize: 'sm',
+          color: '#D4D4D8',
+          _hover: { bg: 'rgba(255,255,255,.06)', color: 'white' },
+          _focus: { bg: 'rgba(255,255,255,.06)', color: 'white' },
+          _active: { bg: 'rgba(255,255,255,.1)' },
+        },
+        divider: { borderColor: 'line', my: 1, opacity: 1 },
+      },
+    },
     Tooltip: {
       baseStyle: {
         bg: 'tray',
