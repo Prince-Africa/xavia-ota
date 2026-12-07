@@ -1,4 +1,5 @@
 import { useProject } from '../components/useProject';
+import { dashboardUrls } from '../lib/pageData';
 import { projectUrl } from '../lib/projects';
 import {
   Box,
@@ -19,7 +20,8 @@ import {
 import { keyframes } from '@emotion/react';
 import moment from 'moment';
 import NextLink from 'next/link';
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
+import useSWR from 'swr';
 import { FiArrowRight } from 'react-icons/fi';
 
 import CommitHash from '../components/CommitHash';
@@ -43,56 +45,35 @@ const pulse = keyframes`
 
 export default function Dashboard() {
   const project = useProject();
-  const [uniqueInstallations, setUniqueInstallations] = useState(0);
-  const [iosInstallations, setIosInstallations] = useState(0);
-  const [androidInstallations, setAndroidInstallations] = useState(0);
-  const [totalReleases, setTotalReleases] = useState(0);
-  const [monthlyInstallations, setMonthlyInstallations] = useState(0);
-  const [activeReleases, setActiveReleases] = useState<Release[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
-  const fetchData = async () => {
-    setIsLoading(true);
-    try {
-      const [response, monthlyResponse, releasesResponse] = await Promise.all([
-        fetch(projectUrl('/api/tracking/summary', project)),
-        fetch(projectUrl('/api/tracking/monthly', project)),
-        fetch(projectUrl('/api/releases', project)),
-      ]);
-      if (!response.ok || !monthlyResponse.ok || !releasesResponse.ok) {
-        throw new Error('Failed to fetch dashboard data');
-      }
-      const data = await response.json();
-      const monthlyData = await monthlyResponse.json();
-      const releasesData = await releasesResponse.json();
-      const currentMonth = moment().utcOffset(60).format('YYYY-MM');
-      setMonthlyInstallations(
-        monthlyData.installations?.find(
-          (item: { month: string; count: number }) => item.month === currentMonth
-        )?.count ?? 0
-      );
+  const [summaryUrl, monthlyUrl, releasesUrl] = dashboardUrls(project);
+  const summary = useSWR<{
+    uniqueInstallations: number;
+    iosInstallations: number;
+    androidInstallations: number;
+  }>(summaryUrl);
+  const monthly = useSWR<{ installations?: { month: string; count: number }[] }>(monthlyUrl);
+  const releasesQuery = useSWR<{ releases?: Release[] }>(releasesUrl);
 
-      const releases: Release[] = releasesData.releases ?? [];
-      setActiveReleases(
-        releases
-          .filter((release) => release.status === 'active')
-          .sort((a, b) => compareRuntimeVersionsDesc(a.runtimeVersion, b.runtimeVersion))
-      );
-      setUniqueInstallations(data.uniqueInstallations);
-      setIosInstallations(data.iosInstallations);
-      setAndroidInstallations(data.androidInstallations);
-      setTotalReleases(releases.length);
-      setHasError(false);
-    } catch {
-      setHasError(true);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const hasData = Boolean(summary.data && monthly.data && releasesQuery.data);
+  const hasError = !hasData && Boolean(summary.error || monthly.error || releasesQuery.error);
+  const isLoading = !hasData && !hasError;
+  const fetchData = () => Promise.all([summary.mutate(), monthly.mutate(), releasesQuery.mutate()]);
 
-  useEffect(() => {
-    fetchData();
-  }, []);
+  const releases = useMemo(() => releasesQuery.data?.releases ?? [], [releasesQuery.data]);
+  const activeReleases = useMemo(
+    () =>
+      releases
+        .filter((release) => release.status === 'active')
+        .sort((a, b) => compareRuntimeVersionsDesc(a.runtimeVersion, b.runtimeVersion)),
+    [releases]
+  );
+  const totalReleases = releases.length;
+  const uniqueInstallations = summary.data?.uniqueInstallations ?? 0;
+  const iosInstallations = summary.data?.iosInstallations ?? 0;
+  const androidInstallations = summary.data?.androidInstallations ?? 0;
+  const currentMonth = moment().utcOffset(60).format('YYYY-MM');
+  const monthlyInstallations =
+    monthly.data?.installations?.find((item) => item.month === currentMonth)?.count ?? 0;
 
   const stats = [
     { label: 'Releases published', value: totalReleases, detail: '' },

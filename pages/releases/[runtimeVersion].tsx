@@ -24,7 +24,8 @@ import {
 } from '@chakra-ui/react';
 import NextLink from 'next/link';
 import { useRouter } from 'next/router';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
+import useSWR from 'swr';
 import { FiArrowLeft, FiChevronDown, FiRefreshCw, FiRotateCcw } from 'react-icons/fi';
 
 import CommitHash from '../../components/CommitHash';
@@ -85,12 +86,8 @@ export default function RuntimeReleasesPage() {
   const router = useRouter();
   const runtimeVersion =
     typeof router.query.runtimeVersion === 'string' ? router.query.runtimeVersion : '';
-  const [metrics, setMetrics] = useState<RuntimeMetrics | null>(null);
-  const [releases, setReleases] = useState<Release[]>([]);
   const [expandedReleaseId, setExpandedReleaseId] = useState<string | null>(null);
   const [releaseMetrics, setReleaseMetrics] = useState<Record<string, ReleaseMetricsState>>({});
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isRollingBack, setIsRollingBack] = useState(false);
   const [selectedRelease, setSelectedRelease] = useState<Release | null>(null);
@@ -99,36 +96,27 @@ export default function RuntimeReleasesPage() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
-  const fetchReleases = useCallback(async () => {
-    if (!runtimeVersion) return;
-    setLoading(true);
-    try {
-      const [releasesResponse, metricsResponse] = await Promise.all([
-        fetch(projectUrl('/api/releases', project)),
-        fetch(projectUrl(`/api/runtimes/${encodeURIComponent(runtimeVersion)}`, project)),
-      ]);
-      if (!releasesResponse.ok || !metricsResponse.ok) {
-        throw new Error('Failed to fetch runtime releases');
-      }
-      const [releaseData, metricData] = await Promise.all([
-        releasesResponse.json(),
-        metricsResponse.json(),
-      ]);
-      setReleases(
-        releaseData.releases.filter((release: Release) => release.runtimeVersion === runtimeVersion)
-      );
-      setMetrics(metricData);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch runtime releases');
-    } finally {
-      setLoading(false);
-    }
-  }, [runtimeVersion, project]);
-
-  useEffect(() => {
-    fetchReleases();
-  }, [fetchReleases]);
+  const releasesQuery = useSWR<{ releases: Release[] }>(
+    runtimeVersion ? projectUrl('/api/releases', project) : null
+  );
+  const metricsQuery = useSWR<RuntimeMetrics>(
+    runtimeVersion
+      ? projectUrl(`/api/runtimes/${encodeURIComponent(runtimeVersion)}`, project)
+      : null
+  );
+  const metrics = metricsQuery.data ?? null;
+  const releases = useMemo(
+    () =>
+      (releasesQuery.data?.releases ?? []).filter(
+        (release) => release.runtimeVersion === runtimeVersion
+      ),
+    [releasesQuery.data, runtimeVersion]
+  );
+  const hasData = Boolean(releasesQuery.data && metricsQuery.data);
+  const error = !hasData && Boolean(releasesQuery.error || metricsQuery.error);
+  const loading = !hasData && !error;
+  const refreshing = releasesQuery.isValidating || metricsQuery.isValidating;
+  const fetchReleases = () => Promise.all([releasesQuery.mutate(), metricsQuery.mutate()]);
 
   const toggleRelease = async (releaseId: string, retry = false) => {
     if (expandedReleaseId === releaseId && !retry) {
@@ -282,6 +270,7 @@ export default function RuntimeReleasesPage() {
             <IconButton
               aria-label="Refresh releases"
               onClick={fetchReleases}
+              isLoading={refreshing}
               variant="solid"
               colorScheme="gray"
               size="sm"

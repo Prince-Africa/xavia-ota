@@ -13,40 +13,32 @@ import {
   Text,
 } from '@chakra-ui/react';
 import { useRouter } from 'next/router';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useState } from 'react';
+import useSWR, { preload } from 'swr';
 import { FiPlus } from 'react-icons/fi';
 import Dropdown, { DropdownOption } from './Dropdown';
+import { FetchError, fetchJson } from '../lib/fetchJson';
+import { pageDataUrls } from '../lib/pageData';
 import { DEFAULT_PROJECT, Project, projectUrl } from '../lib/projects';
 import { useProject } from './useProject';
 
 export default function ProjectSelector() {
   const router = useRouter();
   const selected = useProject();
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loadError, setLoadError] = useState('');
+  const { data, error: projectsError, mutate } = useSWR<{ projects: Project[] }>('/api/projects');
+  const projects = data?.projects ?? [];
+  const loadError = projectsError
+    ? projectsError instanceof FetchError && projectsError.status === 401
+      ? 'Sign in again to manage projects.'
+      : 'Projects could not be loaded.'
+    : '';
+  const page = router.pathname === '/dashboard' ? '/dashboard' : '/releases';
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [editedSlug, setEditedSlug] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    async function load() {
-      try {
-        const response = await fetch('/api/projects', { signal: controller.signal });
-        if (response.status === 401) throw new Error('Sign in again to manage projects.');
-        if (!response.ok) throw new Error('Projects could not be loaded.');
-        const data = await response.json();
-        if (!controller.signal.aborted) setProjects(data.projects);
-      } catch (err) {
-        if (!controller.signal.aborted) setLoadError((err as Error).message);
-      }
-    }
-    load();
-    return () => controller.abort();
-  }, []);
 
   const options: DropdownOption[] = projects.map((p) => ({ value: p.slug, label: p.name }));
   if (!projects.some((p) => p.slug === selected))
@@ -75,7 +67,7 @@ export default function ProjectSelector() {
       });
       if (!response.ok) throw new Error((await response.json()).error);
       const project: Project = await response.json();
-      setProjects((items) => [...items, project]);
+      await mutate({ projects: [...projects, project] }, { revalidate: false });
       setOpen(false);
       await router.push(projectUrl('/releases', project.slug));
     } catch (err) {
@@ -94,10 +86,8 @@ export default function ProjectSelector() {
         aria-label="Project"
         value={selected}
         options={options}
-        onChange={(slug) => {
-          const page = router.pathname === '/dashboard' ? '/dashboard' : '/releases';
-          router.push(projectUrl(page, slug));
-        }}
+        onChange={(slug) => router.push(projectUrl(page, slug))}
+        onHighlight={(slug) => pageDataUrls(page, slug).forEach((url) => preload(url, fetchJson))}
         actions={
           projects.length > 0 ? [{ label: 'New project…', icon: FiPlus, onSelect: openCreate }] : []
         }

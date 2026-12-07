@@ -29,6 +29,8 @@ type DropdownProps = {
   value: string;
   options: DropdownOption[];
   onChange: (value: string) => void;
+  /** Called when an option is hovered or focused, e.g. to start loading what it leads to. */
+  onHighlight?: (value: string) => void;
   /** Extra commands listed under the options, after a divider. */
   actions?: DropdownAction[];
   placeholder?: string;
@@ -40,6 +42,7 @@ export default function Dropdown({
   value,
   options,
   onChange,
+  onHighlight,
   actions = [],
   placeholder = 'Select…',
   'aria-label': ariaLabel,
@@ -89,7 +92,9 @@ export default function Dropdown({
                   aria-checked={isSelected}
                   onClick={() => {
                     if (!isSelected) onChange(option.value);
-                  }}>
+                  }}
+                  onPointerEnter={() => onHighlight?.(option.value)}
+                  onFocus={() => onHighlight?.(option.value)}>
                   <Flex align="center" gap={2} w="100%" minW={0}>
                     <Box w="14px" flexShrink={0} color="white">
                       {isSelected && <FiCheck size={14} />}

@@ -1,5 +1,7 @@
 import App, { AppContext, AppProps } from 'next/app';
 import Head from 'next/head';
+import { SWRConfig } from 'swr';
+import { fetchJson } from '../lib/fetchJson';
 import Providers from './ChakraProvider';
 import '../styles/globals.css';
 
@@ -9,9 +11,13 @@ function MyApp({ Component, pageProps, router }: AppProps) {
       <Head>
         <title>OTA updates · item7go</title>
       </Head>
-      <Providers>
-        <Component key={router.asPath} {...pageProps} />
-      </Providers>
+      {/* One cache for the whole session: a page seen before renders from it at once while it
+          refreshes in the background. */}
+      <SWRConfig value={{ fetcher: fetchJson, dedupingInterval: 5000 }}>
+        <Providers>
+          <Component key={router.asPath} {...pageProps} />
+        </Providers>
+      </SWRConfig>
     </>
   );
 }

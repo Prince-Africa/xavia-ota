@@ -1,5 +1,6 @@
 import { useProject } from '../../components/useProject';
 import { projectUrl } from '../../lib/projects';
+import { runtimesUrl } from '../../lib/pageData';
 import {
   Box,
   Button,
@@ -19,6 +20,7 @@ import {
 } from '@chakra-ui/react';
 import NextLink from 'next/link';
 import { useEffect, useState } from 'react';
+import useSWR from 'swr';
 import { FiArrowRight, FiRefreshCw, FiSearch } from 'react-icons/fi';
 
 import CommitHash from '../../components/CommitHash';
@@ -40,41 +42,29 @@ const PAGE_SIZE = 20;
 
 export default function ReleasesPage() {
   const project = useProject();
-  const [runtimes, setRuntimes] = useState<RuntimeSummary[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(
-      async () => {
-        try {
-          const query = new URLSearchParams({ search, page: String(page) });
-          const response = await fetch(projectUrl(`/api/runtimes?${query}`, project), {
-            signal: controller.signal,
-          });
-          if (!response.ok) throw new Error('Failed to fetch runtimes');
-          const data = await response.json();
-          setRuntimes(data.runtimes);
-          setTotal(data.total);
-          setError(false);
-        } catch {
-          if (!controller.signal.aborted) setError(true);
-        } finally {
-          if (!controller.signal.aborted) setLoading(false);
-        }
-      },
-      search ? 250 : 0
-    );
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [search, page, refreshKey, project]);
+    const timer = setTimeout(() => setDebouncedSearch(search), search ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // keepPreviousData holds the current rows on screen while the next search or page loads.
+  const {
+    data,
+    error: fetchError,
+    isValidating,
+    mutate,
+  } = useSWR<{
+    runtimes: RuntimeSummary[];
+    total: number;
+  }>(runtimesUrl(project, debouncedSearch, page), { keepPreviousData: true });
+  const runtimes = data?.runtimes ?? [];
+  const total = data?.total ?? 0;
+  const error = !data && Boolean(fetchError);
+  const loading = !data && !error;
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -86,7 +76,8 @@ export default function ReleasesPage() {
           actions={
             <IconButton
               aria-label="Refresh runtimes"
-              onClick={() => setRefreshKey((key) => key + 1)}
+              onClick={() => mutate()}
+              isLoading={isValidating}
               variant="solid"
               colorScheme="gray"
               size="sm"
